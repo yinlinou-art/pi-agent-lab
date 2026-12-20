@@ -28,8 +28,14 @@ test("summarizeMessages counts roles and text characters", () => {
 
 test("formatRoleCounts translates context roles into Chinese labels", () => {
   assert.equal(
-    formatRoleCounts({ system: 1, user: 2, assistant: 1, toolResult: 3, unknown: 1 }),
-    "系统消息: 1，用户消息: 2，助手消息: 1，工具结果: 3，其他消息: 1",
+    formatRoleCounts({ system: 1, user: 2, assistant: 1, toolResult: 3, unknown: 1 }, {
+      system: "系统文本",
+      user: "用户文本",
+      assistant: "助手文本",
+      toolResult: "工具文本",
+      unknown: "其他文本",
+    }),
+    "系统文本: 1，用户文本: 2，助手文本: 1，工具文本: 3，其他文本: 1",
   );
 });
 

@@ -6,9 +6,17 @@ const roleLabels = {
   unknown: "其他消息",
 };
 
-export function formatRoleCounts(counts) {
+export const characterLabels = {
+  system: "系统文本",
+  user: "用户文本",
+  assistant: "助手文本",
+  toolResult: "工具文本",
+  unknown: "其他文本",
+};
+
+export function formatRoleCounts(counts, labels = roleLabels) {
   return Object.entries(counts)
-    .map(([role, count]) => `${roleLabels[role] ?? roleLabels.unknown}: ${count}`)
+    .map(([role, count]) => `${labels[role] ?? labels.unknown}: ${count}`)
     .join("，");
 }
 
