@@ -2,7 +2,7 @@
 
 一个基于 [Pi](https://github.com/badlogic/pi-mono) 学习和实验 Agent 工程的开源项目。
 
-项目从上下文管理开始，逐步探索 Agent Runtime、工具调用、浏览器操控和评测方法。这里既记录可运行的实验，也记录实现过程中的技术决策和学习笔记。
+项目从一个可运行的最小 Agent 开始，逐步探索 Agent Runtime、上下文管理、工具调用、浏览器操控和评测方法。这里既记录可运行的实验，也记录实现过程中的技术决策和学习笔记。
 
 > 当前状态：实验阶段，API 和目录结构都可能变化。
 
@@ -25,20 +25,38 @@
 
 ```text
 pi-agent-lab/
-├── .pi/extensions/
-│   └── context-inspector.ts
+├── mini-agent/
+│   ├── agent-loop.mjs
+│   └── demo.mjs
 ├── docs/
+│   ├── lessons/
+│   │   ├── 01-agent-loop.md
+│   │   └── 02-mini-agent.md
 │   └── learning-roadmap.md
 ├── src/
 │   └── context-stats.mjs
+├── .pi/extensions/
+│   └── context-inspector.ts
 ├── tests/
+│   ├── agent-loop.test.mjs
 │   └── context-stats.test.mjs
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
-## 第一个实验：Context Inspector
+## 第一个实验：手写最小 Agent
+
+先运行最小 Agent，观察模型调用、工具调用、工具结果和最终回答的顺序：
+
+```bash
+cd /Users/yinlin/pi-agent-lab
+node mini-agent/demo.mjs
+```
+
+详细说明见 [第二课：手写最小 Agent](./docs/lessons/02-mini-agent.md)。
+
+## 第二个实验：Context Inspector
 
 项目当前提供一个 Pi Extension，用于观察最近一次发送给模型的上下文。
 
