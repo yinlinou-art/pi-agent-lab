@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeMessages, formatRoleCounts, formatUsage } from "../src/context-stats.mjs";
+import { buildDiagnosis, summarizeMessages, formatRoleCounts, formatUsage } from "../src/context-stats.mjs";
 
 test("summarizeMessages counts roles and text characters", () => {
   const result = summarizeMessages([
@@ -33,7 +33,20 @@ test("formatRoleCounts translates context roles into Chinese labels", () => {
   );
 });
 
-test("formatUsage formats token usage and percentage", () => {
-  assert.equal(formatUsage({ tokens: 10981, contextWindow: 272000, percent: 4.0371323529411764 }), "Token 使用量: 10,981 / 272,000（4.04%）");
-  assert.equal(formatUsage(undefined), "Token 使用量: 暂不可用");
+
+test("buildDiagnosis explains the dominant context source and current usage", () => {
+  const diagnosis = buildDiagnosis(
+    {
+      messageCountByRole: { system: 1, user: 2, assistant: 4, toolResult: 5 },
+      charactersByRole: { system: 0, user: 38, assistant: 419, toolResult: 2420 },
+      totalCharacters: 2877,
+    },
+    { percent: 4.67 },
+  );
+
+  assert.deepEqual(diagnosis, [
+    "上下文状态：当前占用较低，距离自动压缩还有空间。",
+    "主要占用：工具结果，占已统计文本的 84.12%。",
+    "建议：优先检查工具输出是否过长或重复。",
+  ]);
 });

@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { formatRoleCounts, formatUsage, summarizeMessages } from "../../src/context-stats.mjs";
+import { buildDiagnosis, formatRoleCounts, formatUsage, summarizeMessages } from "../../src/context-stats.mjs";
 
 type ContextSummary = ReturnType<typeof summarizeMessages>;
 
@@ -31,6 +31,7 @@ export default function contextInspector(pi: ExtensionAPI) {
           `文本字符：${formatRoleCounts(latestSummary.charactersByRole)}`,
           `总文本字符：${latestSummary.totalCharacters.toLocaleString("en-US")}`,
           formatUsage(usage),
+          ...buildDiagnosis(latestSummary, usage),
         ].join("\n"),
         "info",
       );
