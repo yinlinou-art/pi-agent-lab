@@ -29,6 +29,8 @@ export function reduceWorkbenchState(state, event) {
       };
     case "retry":
       return { ...state, status: "running", assistantText: "" };
+    case "project_ready":
+      return { ...state, status: "idle", projectPath: event.path, assistantText: "", tools: [], error: "" };
     case "task_end":
       return {
         ...state,
