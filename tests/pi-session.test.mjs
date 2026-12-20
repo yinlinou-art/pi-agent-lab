@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPiSession } from "../desktop/pi-session.mjs";
+
+function createFakeSession() {
+  const listeners = new Set();
+  let releasePrompt;
+  const promptPromise = new Promise((resolve) => {
+    releasePrompt = resolve;
+  });
+  const session = {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    prompt: async () => promptPromise,
+    abortCalls: 0,
+    abort: async () => {
+      session.abortCalls += 1;
+      releasePrompt();
+    },
+    disposeCalls: 0,
+    dispose: () => {
+      session.disposeCalls += 1;
+    },
+    emit(event) {
+      for (const listener of listeners) listener(event);
+    },
+  };
+  return session;
+}
+
+test("createPiSession rejects concurrent prompts and stops the active session", async () => {
+  const fakeSession = createFakeSession();
+  const events = [];
+  const controller = await createPiSession({
+    cwd: "/tmp/project",
+    onEvent: (event) => events.push(event),
+    createSession: async () => ({ session: fakeSession }),
+  });
+
+  const firstPrompt = controller.prompt("读取 README.md");
+  await assert.rejects(() => controller.prompt("再做一件事"), /任务正在执行/);
+
+  await controller.stop();
+  await firstPrompt;
+  assert.equal(fakeSession.abortCalls, 1);
+  assert.deepEqual(events, [
+    { type: "session_ready" },
+    { type: "task_end", stopped: true },
+  ]);
+});
+
+test("createPiSession disposes the SDK session only once", async () => {
+  const fakeSession = createFakeSession();
+  const controller = await createPiSession({
+    cwd: "/tmp/project",
+    onEvent: () => {},
+    createSession: async () => ({ session: fakeSession }),
+  });
+
+  controller.dispose();
+  controller.dispose();
+  assert.equal(fakeSession.disposeCalls, 1);
+});
