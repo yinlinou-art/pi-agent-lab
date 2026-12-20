@@ -88,7 +88,7 @@ stopButton.addEventListener("click", async () => {
   if (!result.accepted) {
     const event = { type: "error", message: result.reason };
     events = [...events, event];
-    state = reduceWorkbenchState(state, event);
+    state = reduceWorkbenchState({ ...state, projectPath: "" }, event);
     render();
   }
 });

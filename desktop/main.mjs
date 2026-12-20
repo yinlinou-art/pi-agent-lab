@@ -125,6 +125,7 @@ ipcMain.handle("stop-task", async (event) => {
     taskRunning = false;
     activeSession.dispose();
     activeSession = undefined;
+    activeProjectPath = "";
     emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
     return { accepted: false, reason: "停止任务失败" };
   }

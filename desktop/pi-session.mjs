@@ -18,9 +18,11 @@ export function isPathWithinRoot(root, target) {
 
 export async function resolveSafeReadPath(cwd, requestedPath) {
   const rootPath = await realpath(cwd);
-  const requestedAbsolutePath = resolve(cwd, requestedPath);
+  const requestedAbsolutePath = isAbsolute(requestedPath)
+    ? resolve(requestedPath)
+    : resolve(rootPath, requestedPath);
   const canonicalPath = await realpath(requestedAbsolutePath);
-  if (!isPathWithinRoot(rootPath, canonicalPath) || requestedAbsolutePath !== canonicalPath) {
+  if (!isPathWithinRoot(rootPath, canonicalPath)) {
     throw new Error("只能读取当前项目目录中的文件");
   }
   return canonicalPath;

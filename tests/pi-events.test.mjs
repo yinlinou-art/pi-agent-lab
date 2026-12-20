@@ -71,6 +71,9 @@ test("isReadPathAllowed rejects an existing file outside the project", async () 
 });
 
 
+test("isReadPathAllowed supports a symlink-form project root", async () => {
+  assert.equal(await isReadPathAllowed("/tmp", "."), true);
+});
 test("isPathWithinRoot blocks paths outside the selected project", () => {
   assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project/src/App.tsx"), true);
   assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project-other/file.txt"), false);
