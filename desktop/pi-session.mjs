@@ -60,29 +60,27 @@ export function createReadBoundaryExtension(cwd) {
 
 export async function createPiSession({ cwd, onEvent, createSession = createDefaultSession, announceReady = true }) {
   const { session } = await createSession({ cwd });
-  let running = false;
-  let stopRequested = false;
   let disposed = false;
-  let sawTaskEnd = false;
-  let failed = false;
+  let activeRun;
+  let runSequence = 0;
 
   const unsubscribe = session.subscribe((event) => {
     const mapped = mapPiEvent(event);
-    if (!mapped) return;
-    if (mapped.type === "error") failed = true;
+    const run = activeRun;
+    if (!mapped || !run) return;
+    if (mapped.type === "error") run.failed = true;
     if (mapped.type === "retry") {
-      failed = false;
+      run.failed = false;
       onEvent(mapped);
       return;
     }
     if (mapped.type === "task_end") {
-      sawTaskEnd = true;
-      running = false;
+      run.sawTaskEnd = true;
       const taskEnd = {
         type: "task_end",
-        stopped: stopRequested || mapped.aborted === true,
+        stopped: run.stopRequested || mapped.aborted === true,
       };
-      if (failed) taskEnd.failed = true;
+      if (run.failed) taskEnd.failed = true;
       onEvent(taskEnd);
       return;
     }
@@ -94,34 +92,40 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
   return {
     async prompt(message) {
       if (disposed) throw new Error("Session 已释放");
-      if (running) throw new Error("任务正在执行");
+      if (activeRun && !activeRun.sawTaskEnd) throw new Error("任务正在执行");
 
-      running = true;
-      stopRequested = false;
-      sawTaskEnd = false;
-      failed = false;
+      const run = {
+        id: ++runSequence,
+        stopRequested: false,
+        sawTaskEnd: false,
+        failed: false,
+      };
+      activeRun = run;
       try {
         await session.prompt(message);
       } catch (error) {
-        failed = true;
+        run.failed = true;
         onEvent({ type: "error", message: error instanceof Error ? error.message : String(error) });
       } finally {
-        running = false;
-        if (!sawTaskEnd) {
-          const taskEnd = { type: "task_end", stopped: stopRequested };
-          if (failed) taskEnd.failed = true;
-          onEvent(taskEnd);
+        if (activeRun === run) {
+          if (!run.sawTaskEnd) {
+            const taskEnd = { type: "task_end", stopped: run.stopRequested };
+            if (run.failed) taskEnd.failed = true;
+            onEvent(taskEnd);
+          }
+          activeRun = undefined;
         }
       }
     },
 
     async stop() {
-      if (!running || disposed) return;
-      stopRequested = true;
+      const run = activeRun;
+      if (!run || run.sawTaskEnd || disposed) return;
+      run.stopRequested = true;
       try {
         await session.abort();
       } catch (error) {
-        failed = true;
+        run.failed = true;
         onEvent({ type: "error", message: error instanceof Error ? error.message : String(error) });
         this.dispose();
         throw error;

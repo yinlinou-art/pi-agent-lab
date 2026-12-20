@@ -57,7 +57,7 @@ chooseButton.addEventListener("click", async () => {
         ...state,
         status: result.clearProject ? "failed" : "idle",
         projectPath: result.clearProject ? "" : state.projectPath,
-        error: result.reason || state.error,
+        error: state.error || result.reason,
       };
     } else state = { ...state, status: "idle", projectPath: result.path, assistantText: "", tools: [], error: "" };
   } catch (error) {

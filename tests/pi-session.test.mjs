@@ -110,11 +110,9 @@ test("createPiSession allows a new prompt after agent_settled", async () => {
 
   const firstPrompt = controller.prompt("第一项");
   fakeSession.emit({ type: "agent_settled", aborted: false });
-  fakeSession.finish();
-  await firstPrompt;
   const secondPrompt = controller.prompt("第二项");
   fakeSession.finish();
-  await secondPrompt;
+  await Promise.all([firstPrompt, secondPrompt]);
 });
 test("createPiSession disposes the SDK session only once", async () => {
   const fakeSession = createFakeSession();
