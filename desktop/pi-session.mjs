@@ -1,7 +1,9 @@
-import { lstat, realpath } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, lstat, open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   createAgentSession,
+  createReadToolDefinition,
   DefaultResourceLoader,
   getAgentDir,
   SessionManager,
@@ -41,6 +43,29 @@ export async function isReadPathAllowed(cwd, requestedPath) {
   }
 }
 
+function createSafeReadToolDefinition(cwd) {
+  return createReadToolDefinition(cwd, {
+    operations: {
+      access: async (absolutePath) => {
+        await resolveSafeReadPath(cwd, absolutePath);
+        await access(absolutePath);
+      },
+      readFile: async (absolutePath) => {
+        const safePath = await resolveSafeReadPath(cwd, absolutePath);
+        const handle = await open(safePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+        try {
+          const fileInfo = await handle.stat();
+          if (fileInfo.isFile() && fileInfo.nlink > 1) {
+            throw new Error("不允许读取硬链接文件");
+          }
+          return handle.readFile();
+        } finally {
+          await handle.close();
+        }
+      },
+    },
+  });
+}
 export function createReadBoundaryExtension(cwd) {
   return (pi) => {
     pi.on("tool_call", async (event) => {
@@ -159,6 +184,7 @@ async function createDefaultSession({ cwd }) {
     agentDir: getAgentDir(),
     resourceLoader,
     sessionManager: SessionManager.inMemory(cwd),
+    customTools: [createSafeReadToolDefinition(cwd)],
     tools: ["read"],
   });
 }
