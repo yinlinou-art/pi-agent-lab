@@ -45,18 +45,17 @@ pi-agent-lab/
 └── README.md
 ```
 
-## 第一个实验：手写最小 Agent
+## 第一课：使用 AI 开发 Agent 应用
 
-先运行最小 Agent，观察模型调用、工具调用、工具结果和最终回答的顺序：
+先阅读 [第二课：使用 AI 开发 Agent 应用](./docs/lessons/02-mini-agent.md)。这一阶段不要求手写代码，重点是学习如何描述场景、确定架构、设定约束、要求 AI 实现，并通过测试和实验验收结果。
+
+仓库里的 `mini-agent` 是 AI 生成的参考实现。你可以运行它观察流程，也可以直接让我解释、修改或扩展它：
 
 ```bash
 cd /Users/yinlin/pi-agent-lab
 node mini-agent/demo.mjs
 ```
 
-详细说明见 [第二课：手写最小 Agent](./docs/lessons/02-mini-agent.md)。
-
-## 第二个实验：Context Inspector
 
 项目当前提供一个 Pi Extension，用于观察最近一次发送给模型的上下文。
 
