@@ -25,16 +25,45 @@
 
 ```text
 pi-agent-lab/
+├── .pi/extensions/
+│   └── context-inspector.ts
 ├── docs/
 │   └── learning-roadmap.md
+├── src/
+│   └── context-stats.mjs
+├── tests/
+│   └── context-stats.test.mjs
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
-## 参与方式
+## 第一个实验：Context Inspector
 
-项目目前以个人学习和公开实验为主。欢迎通过 Issue 分享问题、实验想法和改进建议。
+项目当前提供一个 Pi Extension，用于观察最近一次发送给模型的上下文。
+
+在项目目录中启动 Pi 时加载项目扩展：
+
+```bash
+cd /Users/yinlin/pi-agent-lab
+pi --approve
+```
+
+发送一条消息后，输入：
+
+```text
+/context-stats
+```
+
+命令会展示：
+
+- 各类消息的数量
+- 各类消息中的文本字符数
+- 文本字符总数
+- Pi 当前报告的上下文 Token 使用量
+
+文本字符数用于帮助理解上下文组成，不能替代模型实际 Token 统计。这个实验的下一步是记录每次压缩的耗时和压缩前后变化。
+
 
 ## 许可证
 
