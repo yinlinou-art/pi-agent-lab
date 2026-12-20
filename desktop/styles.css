@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #111318;
+  color: #e6e8ed;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 760px; background: #111318; }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+.app-shell { width: min(1100px, 100%); min-height: 100vh; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; gap: 18px; }
+.topbar, .project-card, .workspace, .composer { border: 1px solid #292d38; border-radius: 14px; background: #181b22; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 24px 26px; }
+.eyebrow, .label { margin: 0 0 8px; color: #8f98aa; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: 24px; }
+h2 { margin-bottom: 8px; font-size: 18px; }
+.status { padding: 7px 12px; border-radius: 999px; color: #9ee6ba; background: #173523; font-size: 13px; }
+.project-card { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; }
+.project-card p:last-child { margin: 0; color: #c7ccd8; }
+.workspace { display: grid; grid-template-columns: 1fr 280px; gap: 1px; overflow: hidden; min-height: 430px; }
+.conversation-card, .info-card { padding: 20px; background: #181b22; }
+.info-card { background: #151820; color: #aab2c1; }
+.info-card p:last-child { line-height: 1.6; }
+pre { min-height: 320px; margin: 0; padding: 18px; overflow: auto; border: 1px solid #292d38; border-radius: 10px; background: #101217; color: #c7d0df; white-space: pre-wrap; }
+.composer { padding: 16px; }
+textarea { width: 100%; resize: vertical; border: 1px solid #343a48; border-radius: 10px; padding: 12px; background: #101217; color: #f1f3f7; outline: none; }
+.composer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+button { border: 0; border-radius: 9px; padding: 10px 15px; color: #e9edf5; background: #303644; }
+button.primary { background: #4b68d8; }
+button.secondary { background: #252a35; }
+button:disabled { cursor: not-allowed; opacity: .5; }
