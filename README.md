@@ -2,36 +2,46 @@
 
 一个基于 [Pi](https://github.com/badlogic/pi-mono) 学习和实验 Agent 工程的开源项目。
 
-项目从一个可运行的最小 Agent 开始，逐步探索 Agent Runtime、上下文管理、工具调用、浏览器操控和评测方法。这里既记录可运行的实验，也记录实现过程中的技术决策和学习笔记。
+项目从一个可运行的最小 Agent 开始，当前正在验证 Pi SDK 在桌面应用中的集成方式。后续再加入权限审批、浏览器操作、上下文管理和评测方法。这里既记录可运行的实验，也记录实现过程中的技术决策和学习笔记。
 
 > 当前状态：实验阶段，API 和目录结构都可能变化。
 
 ## 当前方向
 
-- 观察 Agent 上下文的组成和变化
-- 记录上下文压缩的耗时、Token 使用和结果
-- 对比不同的上下文压缩策略
-- 研究如何让浏览器工具以更少的上下文完成可靠操作
+- 使用 AI 设计和实现 Agent 产品
+- 使用 Pi SDK 构建桌面端 Agent
+- 设计工具权限、任务状态和结果验收
+- 后续研究上下文管理和浏览器操控
 
 ## 学习路线
 
-1. 理解 Agent Loop、消息结构和工具调用
-2. 使用 Pi 扩展接口读取和调整上下文
-3. 实现 Context Inspector
-4. 建立压缩策略评测
-5. 研究浏览器页面信息提取和操作恢复
+1. 用 AI 描述 Agent 场景、架构、约束和验收条件
+2. 用 Pi SDK 接入桌面应用
+3. 加入文件修改和命令执行审批
+4. 增加会话记录和任务评测
+5. 研究上下文管理和浏览器工具
 
 ## 项目结构
 
 ```text
 pi-agent-lab/
+├── desktop/
+│   ├── main.mjs
+│   ├── pi-events.mjs
+│   ├── pi-session.mjs
+│   ├── preload.mjs
+│   ├── renderer.mjs
+│   ├── workbench-state.mjs
+│   ├── index.html
+│   └── styles.css
 ├── mini-agent/
 │   ├── agent-loop.mjs
 │   └── demo.mjs
 ├── docs/
 │   ├── lessons/
 │   │   ├── 01-agent-loop.md
-│   │   └── 02-mini-agent.md
+│   │   ├── 02-mini-agent.md
+│   │   └── 03-desktop-agent.md
 │   └── learning-roadmap.md
 ├── src/
 │   └── context-stats.mjs
@@ -39,7 +49,12 @@ pi-agent-lab/
 │   └── context-inspector.ts
 ├── tests/
 │   ├── agent-loop.test.mjs
-│   └── context-stats.test.mjs
+│   ├── context-stats.test.mjs
+│   ├── pi-events.test.mjs
+│   ├── pi-session.test.mjs
+│   └── workbench-state.test.mjs
+├── package.json
+├── package-lock.json
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -56,8 +71,24 @@ cd /Users/yinlin/pi-agent-lab
 node mini-agent/demo.mjs
 ```
 
+## 桌面应用阶段 0
 
-项目当前提供一个 Pi Extension，用于观察最近一次发送给模型的上下文。
+当前桌面验证版本使用 Electron 主进程直接集成 Pi SDK：
+
+```bash
+cd /Users/yinlin/pi-agent-lab
+npm install
+npm start
+```
+
+启动后选择项目目录，输入只读任务即可查看模型输出和工具事件。
+
+详细说明见 [第三课：把 Pi SDK 接入桌面应用](./docs/lessons/03-desktop-agent.md)。
+
+当前版本只启用 `read` 工具，不会修改文件，也不会执行 Shell 命令。文件修改和命令执行会在后续阶段加入审批桥接后再开放。
+
+## 上下文统计实验
+
 
 在项目目录中启动 Pi 时加载项目扩展：
 
@@ -96,7 +127,7 @@ pi --approve
 
 ## 下一步实验
 
-下一步是保存多次压缩记录，绘制上下文增长和压缩耗时趋势，再使用固定任务比较默认压缩与提前裁剪的效果。
+下一步是实现文件修改和 Shell 命令的人工确认，再让 Agent 执行完整的软件开发任务。
 
 
 ## 许可证
