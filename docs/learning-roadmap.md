@@ -2,6 +2,7 @@
 
 ## 阶段一：理解 Agent 基础
 
+- [ ] 阅读 [第一课：理解 Agent Loop](./lessons/01-agent-loop.md)
 - [ ] 梳理 Agent Loop 的输入、决策、工具执行和输出
 - [ ] 阅读 Pi 的会话、上下文和工具相关源码
 - [ ] 做一个最小的工具调用实验
