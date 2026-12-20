@@ -22,7 +22,19 @@ export function mapPiEvent(event) {
   }
 
   if (event.type === "agent_end") {
-    return { type: "task_end", willRetry: event.willRetry };
+    const lastAssistant = [...(event.messages ?? [])].reverse()
+      .find((message) => message.role === "assistant");
+    if (lastAssistant?.stopReason === "error") {
+      return {
+        type: "error",
+        message: lastAssistant.errorMessage || "模型请求失败",
+      };
+    }
+    return null;
+  }
+
+  if (event.type === "agent_settled") {
+    return { type: "task_end", aborted: event.aborted };
   }
 
   return null;

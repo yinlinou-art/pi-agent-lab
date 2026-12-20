@@ -28,7 +28,10 @@ export function reduceWorkbenchState(state, event) {
           : tool),
       };
     case "task_end":
-      return { ...state, status: event.stopped ? "stopped" : "completed" };
+      return {
+        ...state,
+        status: event.failed ? "failed" : event.stopped ? "stopped" : "completed",
+      };
     case "error":
       return { ...state, status: "failed", error: event.message };
     default:

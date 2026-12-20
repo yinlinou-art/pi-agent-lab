@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapPiEvent } from "../desktop/pi-events.mjs";
+import { isPathWithinRoot, isReadPathAllowed } from "../desktop/pi-session.mjs";
 
 test("mapPiEvent maps text deltas without exposing the raw Pi event", () => {
   const result = mapPiEvent({
@@ -23,10 +24,32 @@ test("mapPiEvent maps tool lifecycle events", () => {
   );
 });
 
-test("mapPiEvent maps task completion and ignores unknown events", () => {
-  assert.deepEqual(mapPiEvent({ type: "agent_end", willRetry: false, messages: [] }), {
+test("mapPiEvent waits for agent_settled before ending a task", () => {
+  assert.equal(mapPiEvent({ type: "agent_end", willRetry: false, messages: [] }), null);
+  assert.deepEqual(mapPiEvent({ type: "agent_settled", aborted: false }), {
     type: "task_end",
-    willRetry: false,
+    aborted: false,
   });
-  assert.equal(mapPiEvent({ type: "turn_start" }), null);
+});
+
+test("mapPiEvent reports assistant model errors", () => {
+  assert.deepEqual(
+    mapPiEvent({
+      type: "agent_end",
+      willRetry: false,
+      messages: [{ role: "assistant", stopReason: "error", errorMessage: "认证失败" }],
+    }),
+    { type: "error", message: "认证失败" },
+  );
+});
+
+test("isReadPathAllowed rejects an existing file outside the project", async () => {
+  assert.equal(await isReadPathAllowed(process.cwd(), "README.md"), true);
+  assert.equal(await isReadPathAllowed(process.cwd(), "/etc/hosts"), false);
+});
+
+test("isPathWithinRoot blocks paths outside the selected project", () => {
+  assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project/src/App.tsx"), true);
+  assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project-other/file.txt"), false);
+  assert.equal(isPathWithinRoot("/tmp/project", "/etc/hosts"), false);
 });

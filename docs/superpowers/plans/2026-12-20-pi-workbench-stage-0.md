@@ -87,7 +87,7 @@
 
 - [ ] **Step 1: Write event mapping tests**
 
-  Add tests that map `message_update` text deltas to `{ type: "text_delta", delta }`, `tool_execution_start` to `tool_start`, `tool_execution_end` to `tool_end`, `agent_end` to `task_end`, and unknown events to `null`.
+  Add tests that map `message_update` text deltas to `{ type: "text_delta", delta }`, `tool_execution_start` to `tool_start`, `tool_execution_end` to `tool_end`, `agent_settled` to `task_end`, and an assistant error in `agent_end.messages` to `error`. Unknown events map to `null`.
 
 - [ ] **Step 2: Run event tests to verify they fail**
 

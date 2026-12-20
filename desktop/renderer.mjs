@@ -9,6 +9,7 @@ const chooseButton = document.querySelector("[data-choose-project]");
 const sendButton = document.querySelector("[data-send-task]");
 const stopButton = document.querySelector("[data-stop-task]");
 const toolList = document.querySelector("[data-tool-list]");
+const errorMessage = document.querySelector("[data-error]");
 
 let state = createInitialState();
 let events = [];
@@ -33,6 +34,9 @@ function render() {
   toolList.innerHTML = state.tools.length === 0
     ? ""
     : state.tools.map((tool) => `<li>${tool.toolName} · ${tool.status}${tool.isError ? " · 失败" : ""}</li>`).join("");
+  errorMessage.textContent = state.error || "";
+  errorMessage.hidden = !state.error;
+  chooseButton.disabled = state.status === "running" || state.status === "stopping";
   sendButton.disabled = !state.projectPath || state.status === "running" || state.status === "stopping";
   stopButton.disabled = state.status !== "running";
 }

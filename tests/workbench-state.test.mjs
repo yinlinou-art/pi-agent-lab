@@ -15,6 +15,15 @@ test("reduceWorkbenchState appends text and tracks tool execution", () => {
   assert.deepEqual(state.tools, [{ toolCallId: "1", toolName: "read", status: "completed", isError: false, durationMs: 8 }]);
 });
 
+test("reduceWorkbenchState keeps failed status after task_end", () => {
+  let state = reduceWorkbenchState(
+    { ...createInitialState(), status: "running" },
+    { type: "error", message: "模型失败" },
+  );
+  state = reduceWorkbenchState(state, { type: "task_end", failed: true, stopped: false });
+  assert.equal(state.status, "failed");
+});
+
 test("reduceWorkbenchState distinguishes stopped and failed tasks", () => {
   const stopped = reduceWorkbenchState(
     { ...createInitialState(), status: "stopping" },

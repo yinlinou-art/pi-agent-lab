@@ -26,6 +26,9 @@ function createFakeSession() {
     emit(event) {
       for (const listener of listeners) listener(event);
     },
+    finish() {
+      releasePrompt();
+    },
   };
   return session;
 }
@@ -48,6 +51,31 @@ test("createPiSession rejects concurrent prompts and stops the active session", 
   assert.deepEqual(events, [
     { type: "session_ready" },
     { type: "task_end", stopped: true },
+  ]);
+});
+
+test("createPiSession keeps errors from becoming successful completion", async () => {
+  const fakeSession = createFakeSession();
+  const events = [];
+  const controller = await createPiSession({
+    cwd: "/tmp/project",
+    onEvent: (event) => events.push(event),
+    createSession: async () => ({ session: fakeSession }),
+  });
+
+  const prompt = controller.prompt("读取文件");
+  fakeSession.emit({
+    type: "agent_end",
+    willRetry: false,
+    messages: [{ role: "assistant", stopReason: "error", errorMessage: "模型失败" }],
+  });
+  fakeSession.emit({ type: "agent_settled", aborted: false });
+  fakeSession.finish();
+  await prompt;
+
+  assert.deepEqual(events.slice(-2), [
+    { type: "error", message: "模型失败" },
+    { type: "task_end", stopped: false, failed: true },
   ]);
 });
 
