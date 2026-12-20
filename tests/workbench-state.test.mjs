@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createInitialState, reduceWorkbenchState } from "../desktop/workbench-state.mjs";
+
+test("reduceWorkbenchState appends text and tracks tool execution", () => {
+  let state = createInitialState();
+  state = reduceWorkbenchState(state, { type: "session_ready" });
+  state = reduceWorkbenchState(state, { type: "text_delta", delta: "第一段" });
+  state = reduceWorkbenchState(state, { type: "text_delta", delta: "第二段" });
+  state = reduceWorkbenchState(state, { type: "tool_start", toolCallId: "1", toolName: "read" });
+  state = reduceWorkbenchState(state, { type: "tool_end", toolCallId: "1", toolName: "read", isError: false, durationMs: 8 });
+
+  assert.equal(state.status, "running");
+  assert.equal(state.assistantText, "第一段第二段");
+  assert.deepEqual(state.tools, [{ toolCallId: "1", toolName: "read", status: "completed", isError: false, durationMs: 8 }]);
+});
+
+test("reduceWorkbenchState distinguishes stopped and failed tasks", () => {
+  const stopped = reduceWorkbenchState(
+    { ...createInitialState(), status: "stopping" },
+    { type: "task_end", stopped: true },
+  );
+  const failed = reduceWorkbenchState(
+    { ...createInitialState(), status: "running" },
+    { type: "error", message: "模型认证失败" },
+  );
+
+  assert.equal(stopped.status, "stopped");
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.error, "模型认证失败");
+});

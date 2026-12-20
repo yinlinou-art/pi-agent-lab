@@ -1,0 +1,37 @@
+export function createInitialState() {
+  return {
+    status: "idle",
+    projectPath: "",
+    assistantText: "",
+    tools: [],
+    error: "",
+  };
+}
+
+export function reduceWorkbenchState(state, event) {
+  switch (event.type) {
+    case "session_ready":
+      return { ...state, status: "idle", error: "" };
+    case "text_delta":
+      return { ...state, status: "running", assistantText: state.assistantText + event.delta };
+    case "tool_start":
+      return {
+        ...state,
+        status: "running",
+        tools: [...state.tools, { toolCallId: event.toolCallId, toolName: event.toolName, status: "running" }],
+      };
+    case "tool_end":
+      return {
+        ...state,
+        tools: state.tools.map((tool) => tool.toolCallId === event.toolCallId
+          ? { ...tool, status: "completed", isError: event.isError, durationMs: event.durationMs }
+          : tool),
+      };
+    case "task_end":
+      return { ...state, status: event.stopped ? "stopped" : "completed" };
+    case "error":
+      return { ...state, status: "failed", error: event.message };
+    default:
+      return state;
+  }
+}
