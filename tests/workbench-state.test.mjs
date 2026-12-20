@@ -15,6 +15,15 @@ test("reduceWorkbenchState appends text and tracks tool execution", () => {
   assert.deepEqual(state.tools, [{ toolCallId: "1", toolName: "read", status: "completed", isError: false, durationMs: 8 }]);
 });
 
+test("reduceWorkbenchState clears a failed attempt when Pi retries", () => {
+  let state = reduceWorkbenchState(
+    { ...createInitialState(), status: "running", assistantText: "失败尝试" },
+    { type: "retry" },
+  );
+  state = reduceWorkbenchState(state, { type: "text_delta", delta: "成功尝试" });
+  assert.equal(state.status, "running");
+  assert.equal(state.assistantText, "成功尝试");
+});
 test("reduceWorkbenchState keeps failed status after task_end", () => {
   let state = reduceWorkbenchState(
     { ...createInitialState(), status: "running" },

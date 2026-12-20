@@ -9,8 +9,19 @@ const isHeadless = process.argv.includes("--headless");
 let mainWindow;
 let activeSession;
 let activeProjectPath = "";
+let activeSessionToken;
 let taskRunning = false;
 let stopRequested = false;
+let selectionInProgress = false;
+
+function emitFor(token, event) {
+  if (token !== activeSessionToken) return;
+  mainWindow?.webContents.send("workbench-event", event);
+  if (event.type === "task_end") {
+    taskRunning = false;
+    stopRequested = false;
+  }
+}
 
 function emit(event) {
   mainWindow?.webContents.send("workbench-event", event);
@@ -46,32 +57,49 @@ function createWindow() {
 
 ipcMain.handle("choose-project", async (event) => {
   assertTrustedSender(event);
-  if (taskRunning) return { cancelled: true, reason: "任务正在执行，不能切换项目" };
+  if (taskRunning || selectionInProgress) return { cancelled: true, reason: "当前任务或项目选择正在进行" };
 
-  const result = await dialog.showOpenDialog(mainWindow, {
-    properties: ["openDirectory", "createDirectory"],
-    title: "选择项目目录",
-  });
-  if (result.canceled || result.filePaths.length === 0) return { cancelled: true };
-
-  const nextProjectPath = result.filePaths[0];
-  activeSession?.dispose();
-  activeSession = undefined;
-  activeProjectPath = "";
+  selectionInProgress = true;
   try {
-    const nextSession = await createPiSession({ cwd: nextProjectPath, onEvent: emit });
-    activeSession = nextSession;
-    activeProjectPath = nextProjectPath;
-    return { cancelled: false, path: activeProjectPath };
-  } catch (error) {
-    emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
-    return { cancelled: true, reason: "无法初始化 Pi Session" };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ["openDirectory", "createDirectory"],
+      title: "选择项目目录",
+    });
+    if (result.canceled || result.filePaths.length === 0) return { cancelled: true };
+
+    const nextProjectPath = result.filePaths[0];
+    const token = Symbol("session");
+    activeSessionToken = token;
+    activeSession?.dispose();
+    activeSession = undefined;
+    activeProjectPath = "";
+    try {
+      const nextSession = await createPiSession({
+        cwd: nextProjectPath,
+        onEvent: (event) => emitFor(token, event),
+      });
+      if (token !== activeSessionToken) {
+        nextSession.dispose();
+        return { cancelled: true, reason: "项目选择已失效", clearProject: true };
+      }
+      activeSession = nextSession;
+      activeProjectPath = nextProjectPath;
+      emitFor(token, { type: "project_ready", path: nextProjectPath });
+      return { cancelled: false, path: activeProjectPath };
+    } catch (error) {
+      activeSessionToken = undefined;
+      emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
+      return { cancelled: true, reason: "无法初始化 Pi Session", clearProject: true };
+    }
+  } finally {
+    selectionInProgress = false;
   }
 });
 
 ipcMain.handle("send-prompt", (event, message) => {
   assertTrustedSender(event);
   if (!activeSession) return { accepted: false, reason: "请先选择项目目录" };
+  if (selectionInProgress) return { accepted: false, reason: "项目选择正在进行" };
   if (taskRunning) return { accepted: false, reason: "任务正在执行" };
   if (typeof message !== "string" || message.trim() === "") return { accepted: false, reason: "任务内容不能为空" };
 
@@ -84,8 +112,16 @@ ipcMain.handle("stop-task", async (event) => {
   assertTrustedSender(event);
   if (!activeSession || !taskRunning) return { accepted: false, reason: "当前没有正在执行的任务" };
   stopRequested = true;
-  await activeSession.stop();
-  return { accepted: true };
+  try {
+    await activeSession.stop();
+    return { accepted: true };
+  } catch (error) {
+    taskRunning = false;
+    activeSession.dispose();
+    activeSession = undefined;
+    emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    return { accepted: false, reason: "停止任务失败" };
+  }
 });
 
 app.whenReady().then(() => {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPiSession } from "../desktop/pi-session.mjs";
 
-function createFakeSession() {
+function createFakeSession({ abortError = false } = {}) {
   const listeners = new Set();
   let releasePrompt;
   const promptPromise = new Promise((resolve) => {
@@ -17,6 +17,10 @@ function createFakeSession() {
     abortCalls: 0,
     abort: async () => {
       session.abortCalls += 1;
+      if (abortError) {
+        releasePrompt();
+        throw new Error("停止失败");
+      }
       releasePrompt();
     },
     disposeCalls: 0,
@@ -79,6 +83,23 @@ test("createPiSession keeps errors from becoming successful completion", async (
   ]);
 });
 
+test("createPiSession reports a failed stop instead of hanging", async () => {
+  const fakeSession = createFakeSession({ abortError: true });
+  const events = [];
+  const controller = await createPiSession({
+    cwd: "/tmp/project",
+    onEvent: (event) => events.push(event),
+    createSession: async () => ({ session: fakeSession }),
+  });
+
+  const prompt = controller.prompt("读取文件");
+  await controller.stop();
+  assert.deepEqual(events.slice(-2), [
+    { type: "error", message: "停止失败" },
+    { type: "task_end", stopped: true, failed: true },
+  ]);
+  await prompt;
+});
 test("createPiSession disposes the SDK session only once", async () => {
   const fakeSession = createFakeSession();
   const controller = await createPiSession({

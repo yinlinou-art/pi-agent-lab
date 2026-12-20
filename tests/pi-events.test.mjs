@@ -24,6 +24,9 @@ test("mapPiEvent maps tool lifecycle events", () => {
   );
 });
 
+test("mapPiEvent marks a retry without ending the task", () => {
+  assert.deepEqual(mapPiEvent({ type: "agent_end", willRetry: true, messages: [] }), { type: "retry" });
+});
 test("mapPiEvent waits for agent_settled before ending a task", () => {
   assert.equal(mapPiEvent({ type: "agent_end", willRetry: false, messages: [] }), null);
   assert.deepEqual(mapPiEvent({ type: "agent_settled", aborted: false }), {

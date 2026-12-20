@@ -27,6 +27,8 @@ export function reduceWorkbenchState(state, event) {
           ? { ...tool, status: "completed", isError: event.isError, durationMs: event.durationMs }
           : tool),
       };
+    case "retry":
+      return { ...state, status: "running", assistantText: "" };
     case "task_end":
       return {
         ...state,

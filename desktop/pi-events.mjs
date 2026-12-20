@@ -22,6 +22,7 @@ export function mapPiEvent(event) {
   }
 
   if (event.type === "agent_end") {
+    if (event.willRetry) return { type: "retry" };
     const lastAssistant = [...(event.messages ?? [])].reverse()
       .find((message) => message.role === "assistant");
     if (lastAssistant?.stopReason === "error") {

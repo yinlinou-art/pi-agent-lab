@@ -36,8 +36,8 @@ function render() {
     : state.tools.map((tool) => `<li>${tool.toolName} · ${tool.status}${tool.isError ? " · 失败" : ""}</li>`).join("");
   errorMessage.textContent = state.error || "";
   errorMessage.hidden = !state.error;
-  chooseButton.disabled = state.status === "running" || state.status === "stopping";
-  sendButton.disabled = !state.projectPath || state.status === "running" || state.status === "stopping";
+  chooseButton.disabled = state.status === "running" || state.status === "stopping" || state.status === "selecting";
+  sendButton.disabled = !state.projectPath || state.status === "running" || state.status === "stopping" || state.status === "selecting";
   stopButton.disabled = state.status !== "running";
 }
 
@@ -52,8 +52,14 @@ chooseButton.addEventListener("click", async () => {
   render();
   try {
     const result = await window.piWorkbench.chooseProject();
-    if (result.cancelled) state = { ...state, status: "idle" };
-    else state = { ...state, status: "idle", projectPath: result.path, assistantText: "", tools: [], error: "" };
+    if (result.cancelled) {
+      state = {
+        ...state,
+        status: result.clearProject ? "failed" : "idle",
+        projectPath: result.clearProject ? "" : state.projectPath,
+        error: result.reason || "",
+      };
+    } else state = { ...state, status: "idle", projectPath: result.path, assistantText: "", tools: [], error: "" };
   } catch (error) {
     state = { ...state, status: "failed", error: error.message };
   }

@@ -1,7 +1,8 @@
-import { realpath } from "node:fs/promises";
+import { access, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   createAgentSession,
+  createReadTool,
   DefaultResourceLoader,
   getAgentDir,
   SessionManager,
@@ -20,10 +21,28 @@ export async function isReadPathAllowed(cwd, requestedPath) {
   try {
     const rootPath = await realpath(cwd);
     const targetPath = await realpath(resolve(cwd, requestedPath));
-    return isPathWithinRoot(rootPath, targetPath);
+    return isPathWithinRoot(rootPath, targetPath) && resolve(cwd, requestedPath) === targetPath;
   } catch {
     return false;
   }
+}
+
+function createSafeReadTool(cwd) {
+  const safePath = async (absolutePath) => {
+    const rootPath = await realpath(cwd);
+    const canonicalPath = await realpath(absolutePath);
+    if (!isPathWithinRoot(rootPath, canonicalPath) || resolve(absolutePath) !== canonicalPath) {
+      throw new Error("只能读取当前项目目录中的文件");
+    }
+    return canonicalPath;
+  };
+
+  return createReadTool(cwd, {
+    operations: {
+      access: async (absolutePath) => access(await safePath(absolutePath)),
+      readFile: async (absolutePath) => readFile(await safePath(absolutePath)),
+    },
+  });
 }
 
 export async function createPiSession({ cwd, onEvent, createSession = createDefaultSession }) {
@@ -38,6 +57,11 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
     const mapped = mapPiEvent(event);
     if (!mapped) return;
     if (mapped.type === "error") failed = true;
+    if (mapped.type === "retry") {
+      failed = false;
+      onEvent(mapped);
+      return;
+    }
     if (mapped.type === "task_end") {
       sawTaskEnd = true;
       const taskEnd = {
@@ -80,7 +104,15 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
     async stop() {
       if (!running || disposed) return;
       stopRequested = true;
-      await session.abort();
+      try {
+        await session.abort();
+      } catch (error) {
+        failed = true;
+        onEvent({ type: "error", message: error instanceof Error ? error.message : String(error) });
+        this.dispose();
+        sawTaskEnd = true;
+        onEvent({ type: "task_end", stopped: true, failed: true });
+      }
     },
 
     dispose() {
@@ -101,20 +133,6 @@ async function createDefaultSession({ cwd }) {
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
-    extensionFactories: [
-      (pi) => {
-        pi.on("tool_call", async (event) => {
-          if (event.toolName !== "read") return;
-          const requestedPath = event.input?.path;
-          if (typeof requestedPath !== "string" || !(await isReadPathAllowed(cwd, requestedPath))) {
-            return {
-              block: true,
-              reason: "只能读取当前项目目录中的文件",
-            };
-          }
-        });
-      },
-    ],
   });
   await resourceLoader.reload();
 
@@ -123,6 +141,7 @@ async function createDefaultSession({ cwd }) {
     agentDir: getAgentDir(),
     resourceLoader,
     sessionManager: SessionManager.inMemory(cwd),
+    baseToolsOverride: { read: createSafeReadTool(cwd) },
     tools: ["read"],
   });
 }
