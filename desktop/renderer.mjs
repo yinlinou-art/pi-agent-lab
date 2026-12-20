@@ -10,6 +10,12 @@ const sendButton = document.querySelector("[data-send-task]");
 const stopButton = document.querySelector("[data-stop-task]");
 const toolList = document.querySelector("[data-tool-list]");
 const errorMessage = document.querySelector("[data-error]");
+const approvalPanel = document.querySelector("[data-approval-panel]");
+const approvalSummary = document.querySelector("[data-approval-summary]");
+const approvalDetail = document.querySelector("[data-approval-detail]");
+const approvalAllow = document.querySelector("[data-approval-allow]");
+const approvalDeny = document.querySelector("[data-approval-deny]");
+let activeApprovalRequestId = null;
 
 let state = createInitialState();
 let events = [];
@@ -19,6 +25,7 @@ const statusLabels = {
   selecting: "选择项目中",
   running: "执行中",
   stopping: "停止中",
+  waiting_for_approval: "等待确认",
   completed: "已完成",
   failed: "失败",
   stopped: "已停止",
@@ -38,8 +45,45 @@ function render() {
   errorMessage.hidden = !state.error;
   chooseButton.disabled = state.status === "running" || state.status === "stopping" || state.status === "selecting";
   sendButton.disabled = !state.projectPath || state.status === "running" || state.status === "stopping" || state.status === "selecting";
-  stopButton.disabled = state.status !== "running";
+  stopButton.disabled = !(state.status === "running" || state.status === "waiting_for_approval");
 }
+
+function showApprovalPanel({ requestId, toolName, summary, input }) {
+  activeApprovalRequestId = requestId;
+  approvalSummary.textContent = `${toolName} · ${summary}`;
+  let detail = "";
+  if (input?.command) detail = `命令：${input.command}`;
+  else if (input?.path) {
+    detail = `文件：${input.path}`;
+    if (Array.isArray(input.edits)) {
+      detail += input.edits.map((edit) => `\n替换：\n${edit.oldText}\n改为：\n${edit.newText}`).join("\n");
+    } else if (typeof input?.content === "string") {
+      detail += `\n内容：\n${input.content.slice(0, 2000)}`;
+    }
+  }
+  approvalDetail.textContent = detail || JSON.stringify(input, null, 2);
+  approvalPanel.hidden = false;
+}
+
+function hideApprovalPanel() {
+  activeApprovalRequestId = null;
+  approvalPanel.hidden = true;
+}
+
+approvalAllow.addEventListener("click", () => {
+  if (!activeApprovalRequestId) return;
+  window.piWorkbench.approveTool(activeApprovalRequestId, true);
+  hideApprovalPanel();
+});
+
+approvalDeny.addEventListener("click", () => {
+  if (!activeApprovalRequestId) return;
+  window.piWorkbench.approveTool(activeApprovalRequestId, false);
+  hideApprovalPanel();
+});
+
+window.piWorkbench.onApprovalRequest(showApprovalPanel);
+window.piWorkbench.onApprovalSettled(() => hideApprovalPanel());
 
 window.piWorkbench.onEvent((event) => {
   events = [...events, event];

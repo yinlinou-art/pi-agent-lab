@@ -65,6 +65,19 @@ pre { margin: 0; overflow: auto; color: #b9c2d0; font-family: "SFMono-Regular", 
 .event-log, .assistant-output, .tool-list { border: 1px solid var(--border-soft); border-radius: 7px; background: var(--panel-inset); }
 .event-log { flex: 0 0 auto; max-height: 110px; min-height: 44px; margin-top: 10px; padding: 9px 12px; overflow-y: auto; color: #8792a2; }
 .event-log div { white-space: pre-wrap; }
+.conversation-card:has(.approval-panel:not([hidden])) .assistant-block { flex: 0 0 auto; min-height: 90px; }
+.conversation-card:has(.approval-panel:not([hidden])) .assistant-output { max-height: 140px; min-height: 60px; }
+.approval-panel { flex: 0 0 auto; margin-bottom: 14px; padding: 14px; border: 1px solid rgba(110, 140, 255, .35); border-radius: 9px; background: rgba(49, 81, 189, .12); }
+.approval-header { display: flex; align-items: center; justify-content: space-between; }
+.approval-badge { padding: 4px 9px; border-radius: 999px; color: #cdd8ff; background: rgba(89, 120, 243, .3); font-size: 10px; font-weight: 600; }
+.approval-summary { margin: 10px 0 8px; color: #e3e8f2; font-size: 12px; font-weight: 600; }
+.approval-detail { max-height: 140px; margin: 0 0 10px; padding: 10px 12px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 7px; color: #b9c2d0; background: var(--panel-inset); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.approval-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.approval-allow { padding: 7px 14px; border: 1px solid #5573e1; border-radius: 7px; color: #fff; background: var(--blue-strong); font-size: 11px; font-weight: 600; }
+.approval-allow:hover { background: #6c89ff; }
+.approval-deny { padding: 7px 14px; border: 1px solid var(--border); border-radius: 7px; color: #c6ccd8; background: transparent; font-size: 11px; }
+.approval-deny:hover { border-color: #6a3e46; color: #ffadb8; background: rgba(116, 43, 55, .18); }
+
 .assistant-block { flex: 1; min-height: 120px; display: flex; flex-direction: column; margin-top: 14px; }
 .assistant-heading { flex: 0 0 auto; margin-bottom: 9px; }
 .assistant-output { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; color: #e1e5ec; font-family: inherit; font-size: 12px; line-height: 1.7; }

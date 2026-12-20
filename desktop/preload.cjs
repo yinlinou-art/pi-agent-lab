@@ -1,4 +1,7 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const {
+  contextBridge,
+  ipcRenderer,
+} = require("electron");
 
 contextBridge.exposeInMainWorld("piWorkbench", {
   chooseProject: () => ipcRenderer.invoke("choose-project"),
@@ -9,5 +12,15 @@ contextBridge.exposeInMainWorld("piWorkbench", {
     const handler = (_event, payload) => listener(payload);
     ipcRenderer.on("workbench-event", handler);
     return () => ipcRenderer.removeListener("workbench-event", handler);
+  },
+  onApprovalRequest: (listener) => {
+    const handler = (_event, payload) => listener(payload);
+    ipcRenderer.on("approval-request", handler);
+    return () => ipcRenderer.removeListener("approval-request", handler);
+  },
+  onApprovalSettled: (listener) => {
+    const handler = (_event, payload) => listener(payload);
+    ipcRenderer.on("approval-settled", handler);
+    return () => ipcRenderer.removeListener("approval-settled", handler);
   },
 });

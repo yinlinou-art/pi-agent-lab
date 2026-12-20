@@ -5,8 +5,10 @@ import { createPiSession } from "./pi-session.mjs";
 
 const desktopDirectory = dirname(fileURLToPath(import.meta.url));
 const isHeadless = process.argv.includes("--headless");
+// Electron 会把包内脚本的参数追加在 defaultApp 之后：argv = [electron, defaultApp, ...args]
 const projectFlagIndex = process.argv.indexOf("--project");
 const startupProjectPath = projectFlagIndex !== -1 ? process.argv[projectFlagIndex + 1] : undefined;
+console.log("[pi-workbench] argv:", JSON.stringify(process.argv), "project:", startupProjectPath);
 
 let mainWindow;
 let activeSession;
@@ -15,6 +17,9 @@ let activeSessionToken;
 let taskRunning = false;
 let stopRequested = false;
 let selectionInProgress = false;
+const pendingApprovals = new Map();
+let approvalSequence = 0;
+const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 
 function emitFor(token, event) {
   if (token !== activeSessionToken) return;
@@ -39,6 +44,42 @@ function assertTrustedSender(event) {
   }
 }
 
+function requestApprovalFromRenderer({ toolName, input, summary }) {
+  return new Promise((resolve) => {
+    const requestId = `approval-${++approvalSequence}`;
+    const token = activeSessionToken;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      pendingApprovals.delete(requestId);
+      if (token === activeSessionToken) {
+        mainWindow?.webContents.send("approval-settled", { requestId });
+      }
+      resolve(result);
+    };
+    const timeoutId = setTimeout(() => finish({ approved: false, reason: "审批超时，操作未执行" }), APPROVAL_TIMEOUT_MS);
+    pendingApprovals.set(requestId, finish);
+    mainWindow?.webContents.send("approval-request", { requestId, toolName, summary, input });
+  });
+}
+
+ipcMain.handle("approve-tool", (event, requestId, approved, reason) => {
+  assertTrustedSender(event);
+  const finish = pendingApprovals.get(requestId);
+  if (!finish) return { accepted: false, reason: "审批请求不存在或已结束" };
+  finish({ approved: approved === true, reason: typeof reason === "string" && reason.trim() !== "" ? reason.trim() : undefined });
+  return { accepted: true };
+});
+
+function rejectAllPendingApprovals(reason) {
+  for (const finish of pendingApprovals.values()) {
+    finish({ approved: false, reason });
+  }
+  pendingApprovals.clear();
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100,
@@ -54,7 +95,10 @@ function createWindow() {
   mainWindow.webContents.on("will-navigate", (event) => event.preventDefault());
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.loadFile(join(desktopDirectory, "index.html"));
-  return mainWindow;
+  return new Promise((resolve) => {
+    mainWindow.webContents.once("did-finish-load", () => resolve(mainWindow));
+    mainWindow.webContents.once("did-fail-load", () => resolve(mainWindow));
+  });
 }
 
 async function initializeProject(nextProjectPath) {
@@ -67,6 +111,8 @@ async function initializeProject(nextProjectPath) {
     const nextSession = await createPiSession({
       cwd: nextProjectPath,
       announceReady: false,
+      requestApproval: requestApprovalFromRenderer,
+      tools: ["read", "edit", "write", "bash"],
       onEvent: (event) => emitFor(token, event),
     });
     if (token !== activeSessionToken) {
@@ -122,6 +168,7 @@ ipcMain.handle("stop-task", async (event) => {
   assertTrustedSender(event);
   if (!activeSession || !taskRunning) return { accepted: false, reason: "当前没有正在执行的任务" };
   stopRequested = true;
+  rejectAllPendingApprovals("任务已停止，操作未执行");
   try {
     await activeSession.stop();
     return { accepted: true };
@@ -135,10 +182,13 @@ ipcMain.handle("stop-task", async (event) => {
   }
 });
 
-app.whenReady().then(() => {
-  createWindow();
+app.whenReady().then(async () => {
+  console.log("[pi-workbench] whenReady, project arg:", startupProjectPath);
+  await createWindow();
   if (typeof startupProjectPath === "string" && startupProjectPath.trim() !== "") {
-    void initializeProject(startupProjectPath);
+    void initializeProject(startupProjectPath).then((result) => {
+      console.log("[pi-workbench] startup project result:", JSON.stringify(result));
+    });
   }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -146,6 +196,7 @@ app.whenReady().then(() => {
 });
 
 app.on("before-quit", () => {
+  rejectAllPendingApprovals("应用退出，操作未执行");
   activeSession?.dispose();
 });
 

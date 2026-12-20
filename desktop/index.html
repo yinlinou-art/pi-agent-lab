@@ -66,7 +66,23 @@
               </div>
               <pre class="event-log" data-event-log>选择一个项目后开始。</pre>
 
-              <div class="assistant-block">
+              <div class="approval-panel" data-approval-panel hidden>
+            <div class="approval-header">
+              <div>
+                <p class="section-label">权限请求</p>
+                <h3>Agent 请求执行操作</h3>
+              </div>
+              <span class="approval-badge">需要确认</span>
+            </div>
+            <p class="approval-summary" data-approval-summary></p>
+            <pre class="approval-detail" data-approval-detail></pre>
+            <div class="approval-actions">
+              <button type="button" class="approval-deny" data-approval-deny>拒绝</button>
+              <button type="button" class="approval-allow" data-approval-allow>允许</button>
+            </div>
+          </div>
+
+          <div class="assistant-block">
                 <div class="panel-heading assistant-heading">
                   <div>
                     <p class="section-label">Agent</p>
