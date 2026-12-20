@@ -8,46 +8,98 @@
   </head>
   <body>
     <main class="app-shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">PI WORKBENCH</p>
-          <h1>桌面 Agent 技术验证</h1>
+      <header class="app-header">
+        <div class="brand-block">
+          <div class="brand-mark">✦</div>
+          <div>
+            <p class="eyebrow">PI WORKBENCH</p>
+            <h1>桌面 Agent</h1>
+          </div>
         </div>
-        <span class="status" data-status>空闲</span>
+        <div class="header-context">
+          <span class="project-chip" data-project-path>尚未选择项目</span>
+          <span class="status" data-status>空闲</span>
+        </div>
       </header>
 
-      <section class="project-card">
-        <div>
-          <p class="label">当前项目</p>
-          <p data-project-path>尚未选择项目</p>
-        </div>
-        <button type="button" data-choose-project>选择项目</button>
-      </section>
+      <div class="app-body">
+        <aside class="sidebar">
+          <button type="button" class="project-button" data-choose-project>
+            <span class="button-icon">＋</span>
+            <span>选择项目</span>
+          </button>
 
-      <section class="workspace">
-        <article class="conversation-card">
-          <p class="label">执行过程</p>
-          <pre data-event-log></pre>
-          <p class="error-message" data-error hidden></p>
-          <p class="label assistant-label">助手输出</p>
-          <pre data-assistant-text></pre>
-          <p class="label assistant-label">工具调用</p>
-          <ul class="tool-list" data-tool-list></ul>
-        </article>
-        <aside class="info-card">
-          <p class="label">阶段 0</p>
-          <h2>只读验证</h2>
-          <p>当前版本只启用文件读取工具，先验证 Pi SDK 和桌面界面的连接。</p>
+          <div class="sidebar-section">
+            <p class="section-label">当前能力</p>
+            <div class="capability-card">
+              <span class="capability-dot"></span>
+              <div>
+                <strong>只读验证</strong>
+                <span>可读取项目文件</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sidebar-section sidebar-note">
+            <p class="section-label">阶段 0</p>
+            <p>先验证 Pi SDK 与桌面界面的连接，再逐步加入文件修改和命令执行审批。</p>
+          </div>
         </aside>
-      </section>
 
-      <footer class="composer">
-        <textarea data-task-input placeholder="描述一个开发任务" rows="3"></textarea>
-        <div class="composer-actions">
-          <button type="button" class="secondary" data-stop-task>停止任务</button>
-          <button type="button" class="primary" data-send-task>发送任务</button>
-        </div>
-      </footer>
+        <section class="main-panel">
+          <div class="workspace-header">
+            <div>
+              <p class="section-label">任务工作区</p>
+              <h2>Agent 执行过程</h2>
+            </div>
+            <button type="button" class="stop-button" data-stop-task>停止任务</button>
+          </div>
+
+          <div class="content-grid">
+            <article class="conversation-card">
+              <div class="panel-heading">
+                <div>
+                  <p class="section-label">活动记录</p>
+                  <h3>执行时间线</h3>
+                </div>
+                <span class="panel-hint">实时</span>
+              </div>
+              <pre class="event-log" data-event-log>选择一个项目后开始。</pre>
+
+              <div class="assistant-block">
+                <div class="panel-heading compact-heading">
+                  <div>
+                    <p class="section-label">Agent</p>
+                    <h3>助手输出</h3>
+                  </div>
+                </div>
+                <pre class="assistant-output" data-assistant-text>等待任务开始。</pre>
+              </div>
+
+              <div class="tools-block">
+                <div class="panel-heading compact-heading">
+                  <div>
+                    <p class="section-label">Tools</p>
+                    <h3>工具调用</h3>
+                  </div>
+                </div>
+                <ul class="tool-list" data-tool-list>
+                  <li class="tool-empty">暂无工具调用</li>
+                </ul>
+              </div>
+              <p class="error-message" data-error hidden></p>
+            </article>
+          </div>
+
+          <footer class="composer">
+            <textarea data-task-input aria-label="任务内容" placeholder="描述一个开发任务，例如：请读取 README.md 并概括项目内容" rows="3"></textarea>
+            <div class="composer-footer">
+              <span class="composer-hint">Pi SDK · 本地项目</span>
+              <button type="button" class="send-button" data-send-task>发送任务 <span>↵</span></button>
+            </div>
+          </footer>
+        </section>
+      </div>
     </main>
     <script type="module" src="./renderer.mjs"></script>
   </body>
