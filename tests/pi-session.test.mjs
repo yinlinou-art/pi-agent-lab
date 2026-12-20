@@ -100,6 +100,22 @@ test("createPiSession reports a failed stop instead of hanging", async () => {
   ]);
   await prompt;
 });
+test("createPiSession allows a new prompt after agent_settled", async () => {
+  const fakeSession = createFakeSession();
+  const controller = await createPiSession({
+    cwd: "/tmp/project",
+    onEvent: () => {},
+    createSession: async () => ({ session: fakeSession }),
+  });
+
+  const firstPrompt = controller.prompt("第一项");
+  fakeSession.emit({ type: "agent_settled", aborted: false });
+  fakeSession.finish();
+  await firstPrompt;
+  const secondPrompt = controller.prompt("第二项");
+  fakeSession.finish();
+  await secondPrompt;
+});
 test("createPiSession disposes the SDK session only once", async () => {
   const fakeSession = createFakeSession();
   const controller = await createPiSession({

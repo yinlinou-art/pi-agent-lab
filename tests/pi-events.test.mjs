@@ -74,6 +74,23 @@ test("isReadPathAllowed rejects an existing file outside the project", async () 
 test("isReadPathAllowed supports a symlink-form project root", async () => {
   assert.equal(await isReadPathAllowed("/tmp", "."), true);
 });
+
+test("isReadPathAllowed rejects a hard-linked file", async () => {
+  const { mkdtemp, writeFile, link, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = await mkdtemp(join(tmpdir(), "pi-workbench-read-"));
+  const original = join(directory, "original.txt");
+  const hardLink = join(directory, "linked.txt");
+  await writeFile(original, "private");
+  await link(original, hardLink);
+  try {
+    assert.equal(await isReadPathAllowed(directory, "linked.txt"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("isPathWithinRoot blocks paths outside the selected project", () => {
   assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project/src/App.tsx"), true);
   assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project-other/file.txt"), false);

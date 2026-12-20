@@ -1,4 +1,4 @@
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   createAgentSession,
@@ -24,6 +24,10 @@ export async function resolveSafeReadPath(cwd, requestedPath) {
   const canonicalPath = await realpath(requestedAbsolutePath);
   if (!isPathWithinRoot(rootPath, canonicalPath)) {
     throw new Error("只能读取当前项目目录中的文件");
+  }
+  const fileInfo = await lstat(canonicalPath);
+  if (fileInfo.isFile() && fileInfo.nlink > 1) {
+    throw new Error("不允许读取硬链接文件");
   }
   return canonicalPath;
 }
@@ -73,6 +77,7 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
     }
     if (mapped.type === "task_end") {
       sawTaskEnd = true;
+      running = false;
       const taskEnd = {
         type: "task_end",
         stopped: stopRequested || mapped.aborted === true,
