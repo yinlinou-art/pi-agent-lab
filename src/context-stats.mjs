@@ -29,6 +29,29 @@ export function formatUsage(usage) {
   return `Token 使用量: ${tokens}${contextWindow}${percent}`;
 }
 
+const compactionReasonLabels = {
+  manual: "手动",
+  threshold: "达到阈值",
+  overflow: "上下文溢出",
+};
+
+export function formatCompactionStats(stats) {
+  const reason = compactionReasonLabels[stats.reason] ?? stats.reason;
+  const tokensBefore = stats.tokensBefore.toLocaleString("en-US");
+  const tokensAfter = stats.tokensAfter == null ? "暂不可用" : stats.tokensAfter.toLocaleString("en-US");
+  const tokenReduction = stats.tokensAfter == null
+    ? "暂不可用"
+    : `${(stats.tokensBefore - stats.tokensAfter).toLocaleString("en-US")}（${(((stats.tokensBefore - stats.tokensAfter) / stats.tokensBefore) * 100).toFixed(2)}%）`;
+
+  return [
+    `最近一次压缩：${stats.status === "success" ? "成功" : "失败"}`,
+    `触发原因：${reason}`,
+    `压缩耗时：${(stats.durationMs / 1000).toFixed(2)} 秒`,
+    `压缩前 Token：${tokensBefore}`,
+    `压缩后 Token：${tokensAfter}`,
+    `Token 减少：${tokenReduction}`,
+  ];
+}
 export function buildDiagnosis(summary, usage) {
   if (summary.totalCharacters === 0) {
     return ["上下文判断：暂时没有可分析的文本。"];
