@@ -16,7 +16,11 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
   const unsubscribe = session.subscribe((event) => {
     const mapped = mapPiEvent(event);
     if (!mapped) return;
-    if (mapped.type === "task_end") sawTaskEnd = true;
+    if (mapped.type === "task_end") {
+      sawTaskEnd = true;
+      onEvent({ ...mapped, stopped: stopRequested });
+      return;
+    }
     onEvent(mapped);
   });
 
