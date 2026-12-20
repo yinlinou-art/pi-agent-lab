@@ -5,6 +5,8 @@ import { createPiSession } from "./pi-session.mjs";
 
 const desktopDirectory = dirname(fileURLToPath(import.meta.url));
 const isHeadless = process.argv.includes("--headless");
+const projectFlagIndex = process.argv.indexOf("--project");
+const startupProjectPath = projectFlagIndex !== -1 ? process.argv[projectFlagIndex + 1] : undefined;
 
 let mainWindow;
 let activeSession;
@@ -45,7 +47,7 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      preload: join(desktopDirectory, "preload.mjs"),
+      preload: join(desktopDirectory, "preload.cjs"),
     },
   });
 
@@ -53,6 +55,34 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.loadFile(join(desktopDirectory, "index.html"));
   return mainWindow;
+}
+
+async function initializeProject(nextProjectPath) {
+  const token = Symbol("session");
+  activeSessionToken = token;
+  activeSession?.dispose();
+  activeSession = undefined;
+  activeProjectPath = "";
+  try {
+    const nextSession = await createPiSession({
+      cwd: nextProjectPath,
+      announceReady: false,
+      onEvent: (event) => emitFor(token, event),
+    });
+    if (token !== activeSessionToken) {
+      nextSession.dispose();
+      return { cancelled: true, reason: "项目选择已失效", clearProject: true };
+    }
+    activeSession = nextSession;
+    activeProjectPath = nextProjectPath;
+    emitFor(token, { type: "session_ready" });
+    emitFor(token, { type: "project_ready", path: nextProjectPath });
+    return { cancelled: false, path: activeProjectPath };
+  } catch (error) {
+    activeSessionToken = undefined;
+    emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    return { cancelled: true, reason: "无法初始化 Pi Session", clearProject: true };
+  }
 }
 
 ipcMain.handle("choose-project", async (event) => {
@@ -63,36 +93,10 @@ ipcMain.handle("choose-project", async (event) => {
   try {
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ["openDirectory", "createDirectory"],
-      title: "选择项目目录",
+      title: "选择项目文件夹",
     });
     if (result.canceled || result.filePaths.length === 0) return { cancelled: true };
-
-    const nextProjectPath = result.filePaths[0];
-    const token = Symbol("session");
-    activeSessionToken = token;
-    activeSession?.dispose();
-    activeSession = undefined;
-    activeProjectPath = "";
-    try {
-      const nextSession = await createPiSession({
-        cwd: nextProjectPath,
-        announceReady: false,
-        onEvent: (event) => emitFor(token, event),
-      });
-      if (token !== activeSessionToken) {
-        nextSession.dispose();
-        return { cancelled: true, reason: "项目选择已失效", clearProject: true };
-      }
-      activeSession = nextSession;
-      activeProjectPath = nextProjectPath;
-      emitFor(token, { type: "session_ready" });
-      emitFor(token, { type: "project_ready", path: nextProjectPath });
-      return { cancelled: false, path: activeProjectPath };
-    } catch (error) {
-      activeSessionToken = undefined;
-      emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
-      return { cancelled: true, reason: "无法初始化 Pi Session", clearProject: true };
-    }
+    return await initializeProject(result.filePaths[0]);
   } finally {
     selectionInProgress = false;
   }
@@ -133,6 +137,9 @@ ipcMain.handle("stop-task", async (event) => {
 
 app.whenReady().then(() => {
   createWindow();
+  if (typeof startupProjectPath === "string" && startupProjectPath.trim() !== "") {
+    void initializeProject(startupProjectPath);
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
