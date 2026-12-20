@@ -1,12 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { summarizeMessages } from "../../src/context-stats.mjs";
+import { formatRoleCounts, formatUsage, summarizeMessages } from "../../src/context-stats.mjs";
 
 type ContextSummary = ReturnType<typeof summarizeMessages>;
-
-const formatCounts = (counts: Record<string, number>) =>
-  Object.entries(counts)
-    .map(([role, count]) => `${role}: ${count}`)
-    .join(", ");
 
 const formatCharacters = (counts: Record<string, number>) =>
   Object.entries(counts)
@@ -29,16 +24,13 @@ export default function contextInspector(pi: ExtensionAPI) {
       }
 
       const usage = ctx.getContextUsage();
-      const usageText = usage?.tokens == null
-        ? "Token 使用量：暂不可用"
-        : `Token 使用量：${usage.tokens}${usage.contextWindow ? ` / ${usage.contextWindow}` : ""}${usage.percent != null ? ` (${usage.percent}%)` : ""}`;
 
       ctx.ui.notify(
         [
-          `消息数量：${formatCounts(latestSummary.messageCountByRole)}`,
-          `文本字符：${formatCharacters(latestSummary.charactersByRole)}`,
-          `总文本字符：${latestSummary.totalCharacters}`,
-          usageText,
+          `消息数量：${formatRoleCounts(latestSummary.messageCountByRole)}`,
+          `文本字符：${formatRoleCounts(latestSummary.charactersByRole)}`,
+          `总文本字符：${latestSummary.totalCharacters.toLocaleString("en-US")}`,
+          formatUsage(usage),
         ].join("\n"),
         "info",
       );

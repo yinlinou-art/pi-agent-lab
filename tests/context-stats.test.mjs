@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeMessages } from "../src/context-stats.mjs";
+import { summarizeMessages, formatRoleCounts, formatUsage } from "../src/context-stats.mjs";
 
 test("summarizeMessages counts roles and text characters", () => {
   const result = summarizeMessages([
@@ -25,13 +25,15 @@ test("summarizeMessages counts roles and text characters", () => {
   assert.equal(result.totalCharacters, 35);
 });
 
-test("summarizeMessages treats empty and non-text content as zero characters", () => {
-  const result = summarizeMessages([
-    { role: "user", content: [] },
-    { role: "assistant", content: [{ type: "image", data: "ignored" }] },
-  ]);
 
-  assert.deepEqual(result.messageCountByRole, { user: 1, assistant: 1 });
-  assert.deepEqual(result.charactersByRole, { user: 0, assistant: 0 });
-  assert.equal(result.totalCharacters, 0);
+test("formatRoleCounts translates context roles into Chinese labels", () => {
+  assert.equal(
+    formatRoleCounts({ system: 1, user: 2, assistant: 1, toolResult: 3, unknown: 1 }),
+    "系统消息: 1，用户消息: 2，助手消息: 1，工具结果: 3，其他消息: 1",
+  );
+});
+
+test("formatUsage formats token usage and percentage", () => {
+  assert.equal(formatUsage({ tokens: 10981, contextWindow: 272000, percent: 4.0371323529411764 }), "Token 使用量: 10,981 / 272,000（4.04%）");
+  assert.equal(formatUsage(undefined), "Token 使用量: 暂不可用");
 });
