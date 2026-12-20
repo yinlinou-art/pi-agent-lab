@@ -27,6 +27,10 @@ export function reduceWorkbenchState(state, event) {
           ? { ...tool, status: "completed", isError: event.isError, durationMs: event.durationMs }
           : tool),
       };
+    case "approval_request":
+      return { ...state, status: "waiting_for_approval", pendingApproval: { toolName: event.toolName, summary: event.summary, input: event.input } };
+    case "approval_result":
+      return { ...state, status: event.approved ? "running" : state.status === "waiting_for_approval" ? "running" : state.status, pendingApproval: undefined };
     case "retry":
       return { ...state, status: "running", assistantText: "" };
     case "project_ready":

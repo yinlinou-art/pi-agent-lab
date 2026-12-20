@@ -9,6 +9,7 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { mapPiEvent } from "./pi-events.mjs";
+import { classifyToolCall } from "./permission-rules.mjs";
 
 export function isPathWithinRoot(root, target) {
   const rootPath = resolve(root);
@@ -66,6 +67,43 @@ function createSafeReadToolDefinition(cwd) {
     },
   });
 }
+export function createApprovalGate({ requestApproval, onEvent = () => {}, signal }) {
+  let aborted = false;
+  const gate = async (toolName, input, cwd) => {
+    const decision = await classifyToolCall({ toolName, input, cwd });
+    if (decision.action === "allow") return undefined;
+    if (decision.action === "deny") {
+      onEvent({ type: "approval_result", toolName, approved: false, reason: decision.reason });
+      return { block: true, reason: decision.reason };
+    }
+    onEvent({ type: "approval_request", toolName, summary: decision.summary, input });
+    let approval;
+    try {
+      approval = await requestApproval({ toolName, input, summary: decision.summary });
+    } catch {
+      approval = { approved: false, reason: "审批请求失败" };
+    }
+    if (aborted) {
+      onEvent({ type: "approval_result", toolName, approved: false, reason: "任务已停止，操作未执行" });
+      return { block: true, reason: "任务已停止，操作未执行" };
+    }
+    const approved = approval?.approved === true;
+    const reason = approved ? undefined : (approval?.reason || "用户拒绝了本次操作");
+    onEvent({ type: "approval_result", toolName, approved, reason });
+    if (!approved) return { block: true, reason };
+    return undefined;
+  };
+  gate.abort = () => {
+    if (signal) signal.aborted = true;
+    aborted = true;
+  };
+  gate.reset = () => {
+    aborted = false;
+    if (signal) signal.aborted = false;
+  };
+  return gate;
+}
+
 export function createReadBoundaryExtension(cwd) {
   return (pi) => {
     pi.on("tool_call", async (event) => {
@@ -83,8 +121,15 @@ export function createReadBoundaryExtension(cwd) {
   };
 }
 
-export async function createPiSession({ cwd, onEvent, createSession = createDefaultSession, announceReady = true }) {
-  const { session } = await createSession({ cwd });
+export async function createPiSession({
+  cwd,
+  onEvent,
+  createSession = createDefaultSession,
+  announceReady = true,
+  requestApproval,
+  tools = ["read"],
+}) {
+  const { session } = await createSession({ cwd, requestApproval, tools, onEvent });
   let disposed = false;
   let activeRun;
   let runSequence = 0;
@@ -166,7 +211,33 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
   };
 }
 
-async function createDefaultSession({ cwd }) {
+async function createDefaultSession({ cwd, requestApproval, tools, onEvent }) {
+  const approvalGate = requestApproval
+    ? createApprovalGate({ requestApproval, onEvent })
+    : null;
+
+  const extensionFactory = (pi) => {
+    pi.on("tool_call", async (event) => {
+      if (event.toolName === "read") {
+        const requestedPath = event.input?.path;
+        if (typeof requestedPath !== "string") {
+          return { block: true, reason: "只能读取当前项目目录中的文件" };
+        }
+        try {
+          event.input.path = await resolveSafeReadPath(cwd, requestedPath);
+        } catch {
+          return { block: true, reason: "只能读取当前项目目录中的文件" };
+        }
+        return undefined;
+      }
+
+      if (!approvalGate) {
+        return { block: true, reason: `工具 ${event.toolName} 未开放` };
+      }
+      return approvalGate(event.toolName, event.input, cwd);
+    });
+  };
+
   const resourceLoader = new DefaultResourceLoader({
     cwd,
     agentDir: getAgentDir(),
@@ -175,7 +246,7 @@ async function createDefaultSession({ cwd }) {
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
-    extensionFactories: [createReadBoundaryExtension(cwd)],
+    extensionFactories: [extensionFactory],
   });
   await resourceLoader.reload();
 
@@ -185,6 +256,6 @@ async function createDefaultSession({ cwd }) {
     resourceLoader,
     sessionManager: SessionManager.inMemory(cwd),
     customTools: [createSafeReadToolDefinition(cwd)],
-    tools: ["read"],
+    tools,
   });
 }
