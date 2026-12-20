@@ -93,7 +93,7 @@ test("createPiSession reports a failed stop instead of hanging", async () => {
   });
 
   const prompt = controller.prompt("读取文件");
-  await controller.stop();
+  await assert.rejects(() => controller.stop(), /停止失败/);
   assert.deepEqual(events.slice(-2), [
     { type: "error", message: "停止失败" },
     { type: "task_end", stopped: true, failed: true },

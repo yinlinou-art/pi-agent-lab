@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapPiEvent } from "../desktop/pi-events.mjs";
-import { isPathWithinRoot, isReadPathAllowed } from "../desktop/pi-session.mjs";
+import { createReadBoundaryExtension, isPathWithinRoot, isReadPathAllowed } from "../desktop/pi-session.mjs";
 
 test("mapPiEvent maps text deltas without exposing the raw Pi event", () => {
   const result = mapPiEvent({
@@ -46,10 +46,30 @@ test("mapPiEvent reports assistant model errors", () => {
   );
 });
 
+test("the read boundary extension blocks outside paths and canonicalizes project paths", async () => {
+  let handler;
+  createReadBoundaryExtension(process.cwd())({
+    on(eventName, callback) {
+      assert.equal(eventName, "tool_call");
+      handler = callback;
+    },
+  });
+
+  const inside = { toolName: "read", input: { path: "README.md" } };
+  assert.equal(await handler(inside), undefined);
+  assert.equal(inside.input.path.endsWith("/README.md"), true);
+
+  const outside = { toolName: "read", input: { path: "/etc/hosts" } };
+  assert.deepEqual(await handler(outside), {
+    block: true,
+    reason: "只能读取当前项目目录中的文件",
+  });
+});
 test("isReadPathAllowed rejects an existing file outside the project", async () => {
   assert.equal(await isReadPathAllowed(process.cwd(), "README.md"), true);
   assert.equal(await isReadPathAllowed(process.cwd(), "/etc/hosts"), false);
 });
+
 
 test("isPathWithinRoot blocks paths outside the selected project", () => {
   assert.equal(isPathWithinRoot("/tmp/project", "/tmp/project/src/App.tsx"), true);

@@ -76,6 +76,7 @@ ipcMain.handle("choose-project", async (event) => {
     try {
       const nextSession = await createPiSession({
         cwd: nextProjectPath,
+        announceReady: false,
         onEvent: (event) => emitFor(token, event),
       });
       if (token !== activeSessionToken) {
@@ -84,6 +85,7 @@ ipcMain.handle("choose-project", async (event) => {
       }
       activeSession = nextSession;
       activeProjectPath = nextProjectPath;
+      emitFor(token, { type: "session_ready" });
       emitFor(token, { type: "project_ready", path: nextProjectPath });
       return { cancelled: false, path: activeProjectPath };
     } catch (error) {
@@ -104,7 +106,11 @@ ipcMain.handle("send-prompt", (event, message) => {
   if (typeof message !== "string" || message.trim() === "") return { accepted: false, reason: "任务内容不能为空" };
 
   taskRunning = true;
-  void activeSession.prompt(message);
+  void activeSession.prompt(message).catch((error) => {
+    taskRunning = false;
+    emit({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    emit({ type: "task_end", stopped: false, failed: true });
+  });
   return { accepted: true, path: activeProjectPath };
 });
 

@@ -1,8 +1,7 @@
-import { access, readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   createAgentSession,
-  createReadTool,
   DefaultResourceLoader,
   getAgentDir,
   SessionManager,
@@ -17,35 +16,43 @@ export function isPathWithinRoot(root, target) {
     || (!pathFromRoot.startsWith("..") && !isAbsolute(pathFromRoot));
 }
 
+export async function resolveSafeReadPath(cwd, requestedPath) {
+  const rootPath = await realpath(cwd);
+  const requestedAbsolutePath = resolve(cwd, requestedPath);
+  const canonicalPath = await realpath(requestedAbsolutePath);
+  if (!isPathWithinRoot(rootPath, canonicalPath) || requestedAbsolutePath !== canonicalPath) {
+    throw new Error("只能读取当前项目目录中的文件");
+  }
+  return canonicalPath;
+}
+
 export async function isReadPathAllowed(cwd, requestedPath) {
   try {
-    const rootPath = await realpath(cwd);
-    const targetPath = await realpath(resolve(cwd, requestedPath));
-    return isPathWithinRoot(rootPath, targetPath) && resolve(cwd, requestedPath) === targetPath;
+    await resolveSafeReadPath(cwd, requestedPath);
+    return true;
   } catch {
     return false;
   }
 }
 
-function createSafeReadTool(cwd) {
-  const safePath = async (absolutePath) => {
-    const rootPath = await realpath(cwd);
-    const canonicalPath = await realpath(absolutePath);
-    if (!isPathWithinRoot(rootPath, canonicalPath) || resolve(absolutePath) !== canonicalPath) {
-      throw new Error("只能读取当前项目目录中的文件");
-    }
-    return canonicalPath;
+export function createReadBoundaryExtension(cwd) {
+  return (pi) => {
+    pi.on("tool_call", async (event) => {
+      if (event.toolName !== "read") return;
+      const requestedPath = event.input?.path;
+      if (typeof requestedPath !== "string") {
+        return { block: true, reason: "只能读取当前项目目录中的文件" };
+      }
+      try {
+        event.input.path = await resolveSafeReadPath(cwd, requestedPath);
+      } catch {
+        return { block: true, reason: "只能读取当前项目目录中的文件" };
+      }
+    });
   };
-
-  return createReadTool(cwd, {
-    operations: {
-      access: async (absolutePath) => access(await safePath(absolutePath)),
-      readFile: async (absolutePath) => readFile(await safePath(absolutePath)),
-    },
-  });
 }
 
-export async function createPiSession({ cwd, onEvent, createSession = createDefaultSession }) {
+export async function createPiSession({ cwd, onEvent, createSession = createDefaultSession, announceReady = true }) {
   const { session } = await createSession({ cwd });
   let running = false;
   let stopRequested = false;
@@ -75,7 +82,7 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
     onEvent(mapped);
   });
 
-  onEvent({ type: "session_ready" });
+  if (announceReady) onEvent({ type: "session_ready" });
 
   return {
     async prompt(message) {
@@ -110,8 +117,7 @@ export async function createPiSession({ cwd, onEvent, createSession = createDefa
         failed = true;
         onEvent({ type: "error", message: error instanceof Error ? error.message : String(error) });
         this.dispose();
-        sawTaskEnd = true;
-        onEvent({ type: "task_end", stopped: true, failed: true });
+        throw error;
       }
     },
 
@@ -133,6 +139,7 @@ async function createDefaultSession({ cwd }) {
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
+    extensionFactories: [createReadBoundaryExtension(cwd)],
   });
   await resourceLoader.reload();
 
@@ -141,7 +148,6 @@ async function createDefaultSession({ cwd }) {
     agentDir: getAgentDir(),
     resourceLoader,
     sessionManager: SessionManager.inMemory(cwd),
-    baseToolsOverride: { read: createSafeReadTool(cwd) },
     tools: ["read"],
   });
 }
