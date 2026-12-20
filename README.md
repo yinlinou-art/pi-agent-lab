@@ -71,6 +71,33 @@ cd /Users/yinlin/pi-agent-lab
 node mini-agent/demo.mjs
 ```
 
+## 桌面应用阶段 1：可控开发 Agent
+
+当前桌面应用在阶段 0 基础上启用了开发工具：
+
+```bash
+cd /Users/yinlin/pi-agent-lab
+npm install
+npm start
+```
+
+启动后选择项目目录，可以发送涉及以下工具的任务：
+
+- `read` 读取项目文件（默认允许）
+- `edit` / `write` 修改和写入文件（每次弹出确认）
+- `bash` 执行开发命令（每次弹出确认，高风险命令直接阻止）
+
+Agent 请求修改文件或执行命令时，界面会显示审批面板，包含操作摘要和详情，用户点击“允许”或“拒绝”后才会继续。项目目录外的写入会被直接拒绝。
+
+当前限制：
+
+- 审批逐次确认，不提供“记住授权”
+- 审批超时 5 分钟后自动拒绝
+- 没有实现 Git 检查点和修改撤销
+- 没有浏览器操作
+
+详细说明见 [第三课：把 Pi SDK 接入桌面应用](./docs/lessons/03-desktop-agent.md)。
+
 ## 桌面应用阶段 0
 
 当前桌面验证版本使用 Electron 主进程直接集成 Pi SDK：
